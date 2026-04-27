@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cofisht — Gestão de Stock</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F7F6F2;
+    --surface: #FFFFFF;
+    --border: #E2E0D8;
+    --text: #1A1917;
+    --muted: #6B6960;
+    --accent: #1B4F72;
+    --accent-light: #EBF3FA;
+    --green: #1D6A45;
+    --green-bg: #E8F5EE;
+    --red: #B03030;
+    --red-bg: #FBEAEA;
+    --amber: #8A5A00;
+    --amber-bg: #FEF3DC;
+    --radius: 10px;
+    --shadow: 0 1px 4px rgba(0,0,0,0.07);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); font-size: 15px; }
+
+  /* HEADER */
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  header .logo { display: flex; align-items: center; gap: 12px; }
+  header .logo-icon { width: 32px; height: 32px; background: rgba(255,255,255,0.2); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  header .logo h1 { font-size: 16px; font-weight: 600; letter-spacing: 0.02em; }
+  header .logo span { font-size: 12px; opacity: 0.7; margin-left: 4px; }
+  header .datetime { font-size: 13px; opacity: 0.8; font-family: 'DM Mono', monospace; }
+
+  /* TABS */
+  .tabs { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; }
+  .tab-btn {
+    padding: 16px 24px; font-size: 14px; font-weight: 500; cursor: pointer;
+    border: none; background: none; color: var(--muted);
+    border-bottom: 2px solid transparent; transition: all 0.2s; margin-bottom: -1px;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  /* LAYOUT */
+  .page { display: none; padding: 28px 32px; max-width: 1200px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* SECTION TITLE */
+  .section-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 16px; margin-top: 28px; }
+  .section-title:first-child { margin-top: 0; }
+
+  /* NURSE PAGE — category groups */
+  .category-group { margin-bottom: 24px; }
+  .category-label {
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+    color: var(--muted); padding: 6px 0 10px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
+  }
+  .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .product-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px; cursor: pointer; transition: all 0.15s; user-select: none; position: relative;
+  }
+  .product-card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+  .product-card.selected { border-color: var(--accent); background: var(--accent-light); }
+  .product-card .p-name { font-size: 14px; font-weight: 500; line-height: 1.3; margin-bottom: 4px; }
+  .product-card .p-unit { font-size: 12px; color: var(--muted); }
+  .product-card .p-qty {
+    position: absolute; top: 10px; right: 12px;
+    background: var(--accent); color: #fff; border-radius: 20px;
+    font-size: 12px; font-weight: 600; padding: 2px 9px; display: none;
+  }
+  .product-card.selected .p-qty { display: block; }
+  .qty-controls { display: none; margin-top: 10px; align-items: center; gap: 8px; }
+  .product-card.selected .qty-controls { display: flex; }
+  .qty-btn {
+    width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface); font-size: 18px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-weight: 500;
+    transition: background 0.1s;
+  }
+  .qty-btn:hover { background: var(--bg); }
+  .qty-num { font-size: 16px; font-weight: 600; min-width: 24px; text-align: center; }
+
+  /* SUBMIT BAR */
+  .submit-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 16px 32px; display: flex; align-items: center; justify-content: space-between;
+    z-index: 50; transform: translateY(100%); transition: transform 0.25s;
+    box-shadow: 0 -4px 16px rgba(0,0,0,0.07);
+  }
+  .submit-bar.visible { transform: translateY(0); }
+  .submit-summary { font-size: 14px; color: var(--muted); }
+  .submit-summary strong { color: var(--text); }
+  .btn-primary {
+    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    padding: 10px 24px; font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-secondary {
+    background: none; color: var(--muted); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 18px; font-size: 14px; cursor: pointer; transition: all 0.15s; margin-right: 10px;
+  }
+  .btn-secondary:hover { border-color: var(--text); color: var(--text); }
+
+  /* CEO PAGE */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+  .stat-card .s-label { font-size: 12px; color: var(--muted); font-weight: 500; margin-bottom: 6px; }
+  .stat-card .s-value { font-size: 26px; font-weight: 600; color: var(--text); }
+  .stat-card .s-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* TABLE */
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  thead th {
+    padding: 12px 16px; text-align: left; font-size: 12px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    background: var(--bg); border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--bg); }
+  td { padding: 11px 16px; }
+  td.num { font-family: 'DM Mono', monospace; font-size: 13px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .dot-green { background: var(--green); }
+  .dot-red { background: var(--red); }
+  .dot-amber { background: var(--amber); }
+
+  /* FILTER BAR */
+  .filter-bar { display: flex; gap: 10px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+  .filter-bar input[type=text] {
+    padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; font-family: 'DM Sans', sans-serif; background: var(--surface);
+    color: var(--text); outline: none; flex: 1; min-width: 180px;
+  }
+  .filter-bar input:focus { border-color: var(--accent); }
+  .filter-select {
+    padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; font-family: 'DM Sans', sans-serif; background: var(--surface);
+    color: var(--text); cursor: pointer; outline: none;
+  }
+
+  /* RESTOCK INPUT */
+  .restock-input {
+    width: 70px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 13px; font-family: 'DM Mono', monospace; text-align: center; outline: none;
+  }
+  .restock-input:focus { border-color: var(--accent); }
+  .btn-mini {
+    padding: 5px 12px; font-size: 12px; font-weight: 600; border-radius: 6px;
+    border: none; cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn-add { background: var(--green-bg); color: var(--green); }
+  .btn-add:hover { opacity: 0.75; }
+
+  /* ALERT POPUP */
+  #alert-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200;
+    display: none; align-items: center; justify-content: center;
+  }
+  #alert-overlay.show { display: flex; }
+  .alert-modal {
+    background: var(--surface); border-radius: 14px; padding: 32px; max-width: 440px; width: 90%;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.18); text-align: center;
+  }
+  .alert-icon { font-size: 42px; margin-bottom: 16px; }
+  .alert-modal h2 { font-size: 20px; font-weight: 600; margin-bottom: 8px; color: var(--red); }
+  .alert-modal p { color: var(--muted); font-size: 14px; margin-bottom: 20px; line-height: 1.6; }
+  .alert-list { text-align: left; margin-bottom: 20px; }
+  .alert-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    background: var(--red-bg); border-radius: 8px; margin-bottom: 8px; font-size: 14px;
+  }
+  .alert-item .a-name { font-weight: 500; flex: 1; color: var(--red); }
+  .alert-item .a-qty { font-size: 12px; color: var(--muted); }
+  #close-alert { width: 100%; }
+
+  /* TABS within CEO */
+  .inner-tabs { display: flex; gap: 4px; margin-bottom: 20px; }
+  .inner-tab {
+    padding: 8px 18px; font-size: 13px; font-weight: 500; border-radius: 8px;
+    border: 1px solid var(--border); background: none; cursor: pointer; color: var(--muted); transition: all 0.15s;
+  }
+  .inner-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .inner-page { display: none; }
+  .inner-page.active { display: block; }
+
+  /* TOTAL ROW */
+  .total-row { background: var(--bg) !important; font-weight: 600; }
+  .total-row td { border-top: 2px solid var(--border); }
+
+  /* TOAST */
+  #toast {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #1A1917; color: #fff; border-radius: 8px; padding: 10px 20px;
+    font-size: 14px; opacity: 0; transition: all 0.3s; z-index: 300; pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 700px) {
+    header { padding: 0 16px; }
+    .page { padding: 20px 16px; }
+    .tabs { padding: 0 16px; }
+    .stats-row { grid-template-columns: repeat(2,1fr); }
+    .product-grid { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🏥</div>
+    <div>
+      <h1>Cofisht <span>— Gestão de Stock</span></h1>
+    </div>
+  </div>
+  <div class="datetime" id="clock"></div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('nurse')">👩‍⚕️ Enfermeiros / Médicos</button>
+  <button class="tab-btn" onclick="switchTab('ceo')">📊 Gestão CEO</button>
+</div>
+
+<!-- ─── NURSE TAB ─── -->
+<div class="page active" id="tab-nurse">
+  <p style="color:var(--muted);font-size:14px;margin-bottom:20px;">
+    Selecione os produtos utilizados e indique a quantidade. Clique no produto para selecionar, use <strong>+</strong> / <strong>−</strong> para ajustar a quantidade.
+  </p>
+  <div id="nurse-products"></div>
+</div>
+
+<!-- ─── CEO TAB ─── -->
+<div class="page" id="tab-ceo">
+  <div class="stats-row" id="ceo-stats"></div>
+
+  <div class="inner-tabs">
+    <button class="inner-tab active" onclick="innerTab('forecast')">📦 Previsão Próxima Semana</button>
+    <button class="inner-tab" onclick="innerTab('stock')">🗃️ Stock Atual</button>
+    <button class="inner-tab" onclick="innerTab('history')">📋 Histórico de Uso</button>
+  </div>
+
+  <div class="inner-page active" id="inner-forecast">
+    <div class="filter-bar">
+      <input type="text" id="fc-search" placeholder="Pesquisar produto..." oninput="renderForecast()">
+      <select class="filter-select" id="fc-filter" onchange="renderForecast()">
+        <option value="all">Todas as categorias</option>
+        <option value="need">Só com necessidade de compra</option>
+        <option value="low">Stock em falta/baixo</option>
+      </select>
+    </div>
+    <div class="table-wrap" id="forecast-table"></div>
+  </div>
+
+  <div class="inner-page" id="inner-stock">
+    <div class="filter-bar">
+      <input type="text" id="st-search" placeholder="Pesquisar produto..." oninput="renderStockTable()">
+    </div>
+    <div class="table-wrap" id="stock-table"></div>
+  </div>
+
+  <div class="inner-page" id="inner-history">
+    <div class="table-wrap" id="history-table"></div>
+  </div>
+</div>
+
+<!-- SUBMIT BAR -->
+<div class="submit-bar" id="submit-bar">
+  <div>
+    <div class="submit-summary">Produtos selecionados: <strong id="sel-count">0</strong></div>
+    <div style="font-size:12px;color:var(--muted);margin-top:2px" id="sel-names"></div>
+  </div>
+  <div>
+    <button class="btn-secondary" onclick="clearSelection()">Limpar</button>
+    <button class="btn-primary" onclick="submitUsage()">✓ Registar Utilização</button>
+  </div>
+</div>
+
+<!-- ALERT POPUP -->
+<div id="alert-overlay">
+  <div class="alert-modal">
+    <div class="alert-icon">⚠️</div>
+    <h2>Stock em Falta!</h2>
+    <p>Os seguintes produtos estão abaixo do nível mínimo de stock:</p>
+    <div class="alert-list" id="alert-list"></div>
+    <button class="btn-primary" id="close-alert" onclick="closeAlert()">Fechar</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let allProducts = [];
+let selected = {}; // product_id -> qty
+let forecastData = [];
+let stockData = [];
+let historyData = [];
+
+// ── Clock ──
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleDateString('pt-PT') + ' · ' + now.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ── Tab switch ──
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', (i===0&&tab==='nurse')||(i===1&&tab==='ceo')));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  if (tab==='ceo') loadCeoData();
+}
+
+function innerTab(name) {
+  document.querySelectorAll('.inner-tab').forEach((b,i)=> b.classList.toggle('active', ['forecast','stock','history'][i]===name));
+  document.querySelectorAll('.inner-page').forEach(p => p.classList.remove('active'));
+  document.getElementById('inner-'+name).classList.add('active');
+}
+
+// ── Load products for nurse ──
+async function loadProducts() {
+  const res = await fetch('/api/stock');
+  allProducts = await res.json();
+  renderNurseProducts();
+}
+
+function groupByCategory(products) {
+  const groups = {};
+  products.forEach(p => {
+    if (!groups[p.category]) groups[p.category] = [];
+    groups[p.category].push(p);
+  });
+  return groups;
+}
+
+function renderNurseProducts() {
+  const groups = groupByCategory(allProducts);
+  const container = document.getElementById('nurse-products');
+  container.innerHTML = '';
+  for (const [cat, prods] of Object.entries(groups)) {
+    const div = document.createElement('div');
+    div.className = 'category-group';
+    div.innerHTML = `<div class="category-label">${cat}</div><div class="product-grid" id="cat-${cat.replace(/\s/g,'_')}"></div>`;
+    container.appendChild(div);
+    const grid = div.querySelector('.product-grid');
+    prods.forEach(p => grid.appendChild(createProductCard(p)));
+  }
+}
+
+function createProductCard(p) {
+  const qty = selected[p.id] || 1;
+  const isSel = !!selected[p.id];
+  const div = document.createElement('div');
+  div.className = 'product-card' + (isSel?' selected':'');
+  div.id = 'pc-'+p.id;
+  div.innerHTML = `
+    <span class="p-qty" id="qty-badge-${p.id}">${selected[p.id]||1}</span>
+    <div class="p-name">${p.name}</div>
+    <div class="p-unit">${p.unit}</div>
+    <div class="qty-controls">
+      <button class="qty-btn" onclick="changeQty(event,${p.id},-1)">−</button>
+      <span class="qty-num" id="qn-${p.id}">${selected[p.id]||1}</span>
+      <button class="qty-btn" onclick="changeQty(event,${p.id},1)">+</button>
+    </div>`;
+  div.addEventListener('click', e => {
+    if (e.target.classList.contains('qty-btn')) return;
+    toggleProduct(p.id);
+  });
+  return div;
+}
+
+function toggleProduct(id) {
+  if (selected[id]) {
+    delete selected[id];
+  } else {
+    selected[id] = 1;
+  }
+  updateCard(id);
+  updateSubmitBar();
+}
+
+function changeQty(e, id, delta) {
+  e.stopPropagation();
+  if (!selected[id]) selected[id] = 1;
+  selected[id] = Math.max(1, selected[id] + delta);
+  updateCard(id);
+  updateSubmitBar();
+}
+
+function updateCard(id) {
+  const card = document.getElementById('pc-'+id);
+  const badge = document.getElementById('qty-badge-'+id);
+  const num = document.getElementById('qn-'+id);
+  if (!card) return;
+  if (selected[id]) {
+    card.classList.add('selected');
+    badge.textContent = selected[id];
+    num.textContent = selected[id];
+  } else {
+    card.classList.remove('selected');
+    badge.textContent = 1;
+    num.textContent = 1;
+  }
+}
+
+function updateSubmitBar() {
+  const count = Object.keys(selected).length;
+  document.getElementById('submit-bar').classList.toggle('visible', count>0);
+  document.getElementById('sel-count').textContent = count;
+  const names = Object.keys(selected).map(id => {
+    const p = allProducts.find(x=>x.id==id);
+    return p ? `${p.name} (${selected[id]})` : '';
+  }).filter(Boolean);
+  document.getElementById('sel-names').textContent = names.join(' · ');
+}
+
+function clearSelection() {
+  selected = {};
+  document.querySelectorAll('.product-card').forEach(c => c.classList.remove('selected'));
+  updateSubmitBar();
+}
+
+async function submitUsage() {
+  const items = Object.entries(selected).map(([pid, qty]) => ({product_id: parseInt(pid), quantity: qty}));
+  if (!items.length) return;
+  const res = await fetch('/api/use', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({items})
+  });
+  const data = await res.json();
+  clearSelection();
+  await loadProducts();
+  showToast('✓ Utilização registada com sucesso!');
+  if (data.alerts && data.alerts.length > 0) {
+    showAlerts(data.alerts);
+  }
+}
+
+function showAlerts(alerts) {
+  const list = document.getElementById('alert-list');
+  list.innerHTML = alerts.map(a => `
+    <div class="alert-item">
+      <span style="font-size:18px">🔴</span>
+      <span class="a-name">${a.name}</span>
+      <span class="a-qty">Stock: ${a.quantity} (mín: ${a.min})</span>
+    </div>`).join('');
+  document.getElementById('alert-overlay').classList.add('show');
+}
+
+function closeAlert() {
+  document.getElementById('alert-overlay').classList.remove('show');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2800);
+}
+
+// ── CEO DATA ──
+async function loadCeoData() {
+  const [fc, st, mv] = await Promise.all([
+    fetch('/api/forecast').then(r=>r.json()),
+    fetch('/api/stock').then(r=>r.json()),
+    fetch('/api/movements').then(r=>r.json())
+  ]);
+  forecastData = fc;
+  stockData = st;
+  historyData = mv;
+  renderStats();
+  renderForecast();
+  renderStockTable();
+  renderHistory();
+}
+
+function renderStats() {
+  const totalStock = stockData.reduce((s,p) => s + p.quantity * p.price, 0);
+  const lowCount = stockData.filter(p => p.low).length;
+  const weekCost = forecastData.reduce((s,p) => s + (p.used_week * p.price), 0);
+  const nextCost = forecastData.reduce((s,p) => s + p.cost, 0);
+  document.getElementById('ceo-stats').innerHTML = `
+    <div class="stat-card">
+      <div class="s-label">Valor em Stock</div>
+      <div class="s-value">${totalStock.toFixed(2)} €</div>
+      <div class="s-sub">${stockData.length} produtos</div>
+    </div>
+    <div class="stat-card">
+      <div class="s-label">Gasto Esta Semana</div>
+      <div class="s-value">${weekCost.toFixed(2)} €</div>
+      <div class="s-sub">últimos 7 dias</div>
+    </div>
+    <div class="stat-card">
+      <div class="s-label">Custo Compra Próx. Semana</div>
+      <div class="s-value" style="color:var(--accent)">${nextCost.toFixed(2)} €</div>
+      <div class="s-sub">estimativa baseada no uso</div>
+    </div>
+    <div class="stat-card">
+      <div class="s-label">Produtos em Falta</div>
+      <div class="s-value" style="color:${lowCount>0?'var(--red)':'var(--green)'}">${lowCount}</div>
+      <div class="s-sub">${lowCount===0?'Stock OK':'necessitam reposição'}</div>
+    </div>`;
+}
+
+function renderForecast() {
+  const search = (document.getElementById('fc-search')||{}).value?.toLowerCase()||'';
+  const filter = (document.getElementById('fc-filter')||{}).value||'all';
+  let data = forecastData.filter(p => p.name.toLowerCase().includes(search));
+  if (filter==='need') data = data.filter(p=>p.need_next_week>0);
+  if (filter==='low') data = data.filter(p=>p.current_stock<=p.min_stock);
+  const totalCost = data.reduce((s,p)=>s+p.cost,0);
+  const totalNeed = data.reduce((s,p)=>s+p.need_next_week,0);
+  document.getElementById('forecast-table').innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Produto</th><th>Categoria</th>
+        <th>Usado (7d)</th><th>Stock Atual</th><th>Stock Mín.</th>
+        <th>Necessidade</th><th>Preço Unit.</th><th>Custo</th><th>Estado</th>
+      </tr></thead>
+      <tbody>
+        ${data.map(p=>`
+        <tr>
+          <td style="font-weight:500">${p.name}</td>
+          <td style="color:var(--muted);font-size:13px">${p.category}</td>
+          <td class="num">${p.used_week} ${p.unit}</td>
+          <td class="num">${p.current_stock}</td>
+          <td class="num">${p.min_stock}</td>
+          <td class="num" style="font-weight:600;color:${p.need_next_week>0?'var(--red)':'var(--green)'}">${p.need_next_week>0?'+'+p.need_next_week:'—'}</td>
+          <td class="num">${p.price.toFixed(2)} €</td>
+          <td class="num" style="font-weight:500">${p.cost>0?p.cost.toFixed(2)+' €':'—'}</td>
+          <td>${p.current_stock<=p.min_stock
+            ? '<span class="badge badge-red"><span class="dot dot-red"></span>Em falta</span>'
+            : '<span class="badge badge-green"><span class="dot dot-green"></span>OK</span>'}</td>
+        </tr>`).join('')}
+        <tr class="total-row">
+          <td colspan="5" style="font-weight:600">TOTAL ESTIMADO</td>
+          <td class="num" style="font-weight:700;color:var(--accent)">${totalNeed > 0 ? '+'+totalNeed+' itens' : '—'}</td>
+          <td></td>
+          <td class="num" style="font-weight:700;color:var(--accent)">${totalCost.toFixed(2)} €</td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>`;
+}
+
+function renderStockTable() {
+  const search = (document.getElementById('st-search')||{}).value?.toLowerCase()||'';
+  const data = stockData.filter(p=>p.name.toLowerCase().includes(search));
+  document.getElementById('stock-table').innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Produto</th><th>Categoria</th><th>Stock</th><th>Unidade</th><th>Mínimo</th><th>Estado</th><th>Repor Stock</th>
+      </tr></thead>
+      <tbody>
+        ${data.map(p=>`
+        <tr>
+          <td style="font-weight:500">${p.name}</td>
+          <td style="color:var(--muted);font-size:13px">${p.category}</td>
+          <td class="num" style="font-weight:600;color:${p.low?'var(--red)':'var(--green)'}">${p.quantity}</td>
+          <td style="color:var(--muted)">${p.unit}</td>
+          <td class="num">${p.min_stock}</td>
+          <td>${p.low
+            ? '<span class="badge badge-red"><span class="dot dot-red"></span>Baixo</span>'
+            : '<span class="badge badge-green"><span class="dot dot-green"></span>OK</span>'}</td>
+          <td style="display:flex;gap:6px;align-items:center">
+            <input type="number" min="1" value="10" class="restock-input" id="ri-${p.id}">
+            <button class="btn-mini btn-add" onclick="restock(${p.id})">+ Repor</button>
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function restock(id) {
+  const val = parseInt(document.getElementById('ri-'+id)?.value||10);
+  if (!val || val<1) return;
+  await fetch('/api/restock', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({product_id:id,quantity:val})});
+  await loadCeoData();
+  showToast('✓ Stock reposto!');
+}
+
+function renderHistory() {
+  const recent = [...historyData].reverse().slice(0,50);
+  const productMap = {};
+  allProducts.forEach(p => productMap[p.id]=p.name);
+  document.getElementById('history-table').innerHTML = recent.length === 0
+    ? '<div style="padding:32px;text-align:center;color:var(--muted);font-size:14px">Sem registos ainda.</div>'
+    : `<table>
+        <thead><tr><th>Data/Hora</th><th>Produto</th><th>Quantidade</th><th>Registo por</th></tr></thead>
+        <tbody>
+          ${recent.map(m=>`
+          <tr>
+            <td style="font-size:13px;color:var(--muted);font-family:'DM Mono',monospace">${new Date(m.date).toLocaleString('pt-PT')}</td>
+            <td style="font-weight:500">${allProducts.find(p=>p.id===m.product_id)?.name||'ID '+m.product_id}</td>
+            <td class="num">${m.quantity}</td>
+            <td style="font-size:13px;color:var(--muted)">${m.user}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+}
+
+// Init
+loadProducts();
+</script>
+</body>
+</html>
